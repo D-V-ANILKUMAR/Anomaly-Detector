@@ -27,6 +27,10 @@
             <button type="button" class="btn btn-primary btn-block" id="btn-run" disabled>
                 Run Target Detection
             </button>
+            <br>
+            <button type="button" class="btn btn-block" style="background: rgba(255, 50, 50, 0.2); border: 1px solid rgba(255, 50, 50, 0.4); color: #ff8f8f;" id="btn-clear">
+                Clear Server Files
+            </button>
         </div>
     </div>
 
@@ -110,6 +114,7 @@
     const processingState = document.getElementById('processing-state');
     const progressBar = document.getElementById('progress-bar');
     const statusText = document.getElementById('processing-status');
+    const btnClear = document.getElementById('btn-clear');
 
     // Threshold range badge update
     thresholdInput.addEventListener('input', (e) => {
@@ -170,6 +175,34 @@
 
     // Run action
     btnRun.addEventListener('click', handleProcess);
+
+    // Clear Files action
+    btnClear.addEventListener('click', handleClearFiles);
+
+    function handleClearFiles() {
+        if(!confirm("Are you sure you want to clear all uploaded datasets and results from the server?")) return;
+        
+        const oldText = btnClear.innerText;
+        btnClear.innerText = "Clearing...";
+        btnClear.disabled = true;
+
+        fetch('/clear', {
+            method: 'POST'
+        })
+        .then(r => r.json())
+        .then(data => {
+            if(data.success) {
+                alert('Files cleared successfully! Disk space has been freed.');
+            } else {
+                alert('Error clearing files.');
+            }
+        })
+        .catch(err => alert('Failed to clear files: ' + err))
+        .finally(() => {
+            btnClear.innerText = oldText;
+            btnClear.disabled = false;
+        });
+    }
 
     function handleProcess() {
         if(!selectedDataset) return;

@@ -37,6 +37,33 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/clear', methods=['POST'])
+def clear_files():
+    # Clear UPLOAD_FOLDER
+    for filename in os.listdir(app.config['UPLOAD_FOLDER']):
+        file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        try:
+            if os.path.isfile(file_path) or os.path.islink(file_path):
+                os.unlink(file_path)
+            elif os.path.isdir(file_path):
+                shutil.rmtree(file_path)
+        except Exception as e:
+            pass
+
+    # Clear RESULTS_FOLDER
+    for filename in os.listdir(app.config['RESULTS_FOLDER']):
+        file_path = os.path.join(app.config['RESULTS_FOLDER'], filename)
+        try:
+            if os.path.isfile(file_path) or os.path.islink(file_path):
+                os.unlink(file_path)
+            elif os.path.isdir(file_path):
+                shutil.rmtree(file_path)
+        except Exception as e:
+            pass
+
+    return jsonify({'success': True, 'message': 'All files cleared successfully'})
+
+
 @app.route('/upload', methods=['POST'])
 def upload_file():
     dataset_type = request.form.get('dataset_type', 'custom')
