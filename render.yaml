@@ -3,7 +3,7 @@ services:
     name: hyperspectral-detector
     env: python
     buildCommand: "bash build.sh"
-    startCommand: "gunicorn app:app -k gevent --worker-connections 1000 --timeout 600 -b 0.0.0.0:$PORT"
+    startCommand: "gunicorn app:app -k gevent --worker-connections 100 --timeout 600 -b 0.0.0.0:$PORT"
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.0

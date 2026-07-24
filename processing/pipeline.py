@@ -33,7 +33,7 @@ def load_indian_pines_real():
     cube_path = os.path.join(root, 'indianpinearray.npy')
     gt_path   = os.path.join(root, 'IPgt.npy')
     try:
-        cube = np.load(cube_path).astype(np.float64)
+        cube = np.load(cube_path).astype(np.float32)
         gt   = np.load(gt_path)
         return cube, gt
     except Exception as e:
@@ -357,7 +357,7 @@ def process_hyperspectral_image(filepath, results_dir, job_id, dataset_type='cus
         if cube.shape[0] < cube.shape[1] and cube.shape[0] < cube.shape[2]:
             cube = np.transpose(cube, (1, 2, 0))
 
-    cube = cube.astype(np.float64)
+    cube = cube.astype(np.float32)
     height, width, bands = int(cube.shape[0]), int(cube.shape[1]), int(cube.shape[2])
     N = height * width
 
