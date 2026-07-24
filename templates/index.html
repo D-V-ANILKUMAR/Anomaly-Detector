@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <div class="config-sidebar">
+        <div class="glass-card">
+            <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg> Detection Settings</h2>
+            <div class="control-group">
+                <label for="algorithm">Detection Algorithm</label>
+                <select id="algorithm" class="form-select">
+                    <option value="rx">Standard RX Detector (Global)</option>
+                    <option value="local_rx">Local RX Detector (Block-wise)</option>
+                    <option value="isolation_forest">Isolation Forest (PCA-based)</option>
+                </select>
+                <span class="field-desc">Select the algorithm for calculating spectral anomaly scores.</span>
+            </div>
+
+            <div class="control-group">
+                <label for="threshold">Target Sensitivity (Threshold Percentile)</label>
+                <div class="range-container">
+                    <input type="range" id="threshold" min="98.5" max="99.9" step="0.1" value="99.2" class="form-range">
+                    <span id="threshold-val" class="range-badge">99.2%</span>
+                </div>
+                <span class="field-desc">Adjust the percentile threshold for isolating target regions. High values isolate only intense spectral peaks.</span>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block" id="btn-run" disabled>
+                Run Target Detection
+            </button>
+        </div>
+    </div>
+
+    <div class="main-workspace">
+        <header class="workspace-header">
+            <h1>Hyperspectral Anomaly & Target Detection</h1>
+            <p>Deploy advanced algorithms on standard datasets or upload your custom data cubes to isolate localized spectral anomalies.</p>
+        </header>
+
+        <div class="dataset-selection-container">
+            <h3 class="section-title">1. Select a Benchmark Dataset</h3>
+            <div class="dataset-grid">
+                <div class="dataset-card" data-dataset="indian_pines">
+                    <div class="card-glow"></div>
+                    <div class="dataset-badge badge-real">Real AVIRIS Data</div>
+                    <h3>Indian Pines</h3>
+                    <p class="specs">145×145 px │ 200 bands │ 16 classes</p>
+                    <p class="desc">Authentic AVIRIS hyperspectral scene over Indiana agricultural fields. Ground-truth labels for 16 land-cover classes enable real ROC evaluation and class-overlay visualisation.</p>
+                </div>
+                <div class="dataset-card" data-dataset="salinas">
+                    <div class="card-glow"></div>
+                    <div class="dataset-badge">Agriculture</div>
+                    <h3>Salinas Valley</h3>
+                    <p class="specs">512x217 px | 224 bands</p>
+                    <p class="desc">High-resolution agricultural vegetation data. Ideal for identifying localized field changes and crop classification anomalies.</p>
+                </div>
+                <div class="dataset-card" data-dataset="pavia_u">
+                    <div class="card-glow"></div>
+                    <div class="dataset-badge">Urban</div>
+                    <h3>Pavia University</h3>
+                    <p class="specs">610x340 px | 103 bands</p>
+                    <p class="desc">Urban scene in northern Italy. Useful for detecting construction material anomalies, road defects, and man-made structures.</p>
+                </div>
+                <div class="dataset-card" data-dataset="hydice_urban">
+                    <div class="card-glow"></div>
+                    <div class="dataset-badge">Vehicles</div>
+                    <h3>HYDICE Urban</h3>
+                    <p class="specs">307x307 px | 210 bands</p>
+                    <p class="desc">Urban target detection data. Optimized for detecting vehicles, structures, and sub-pixel man-made anomalies.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="upload-alternative">
+            <h3 class="section-title">Or Upload Custom Hyperspectral File</h3>
+            <div class="upload-box" id="upload-box">
+                <form id="upload-form" enctype="multipart/form-data">
+                    <input type="file" id="file-input" name="file" accept=".mat,.hdr,.dat,.png,.jpg,.jpeg,.webp,.bmp,.npy,.tif,.tiff,.h5,.hdf5,.he5" hidden>
+                    <div class="upload-icon">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                    </div>
+                    <h3>Drag & Drop or <span class="browse-link" onclick="document.getElementById('file-input').click()">Browse</span></h3>
+                    <p class="file-support">Supported formats: .mat, .hdr, .dat, .npy (Max 500MB)</p>
+                </form>
+            </div>
+        </div>
+
+        <div class="processing-state hidden" id="processing-state">
+            <div class="spinner"></div>
+            <h2>Processing Dataset...</h2>
+            <p id="processing-status">Analyzing spectral signatures and running anomaly detection model.</p>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let selectedDataset = null;
+    const cards = document.querySelectorAll('.dataset-card');
+    const btnRun = document.getElementById('btn-run');
+    const thresholdInput = document.getElementById('threshold');
+    const thresholdVal = document.getElementById('threshold-val');
+    const fileInput = document.getElementById('file-input');
+    const uploadBox = document.getElementById('upload-box');
+    const processingState = document.getElementById('processing-state');
+    const progressBar = document.getElementById('progress-bar');
+    const statusText = document.getElementById('processing-status');
+
+    // Threshold range badge update
+    thresholdInput.addEventListener('input', (e) => {
+        thresholdVal.innerText = e.target.value + '%';
+    });
+
+    // Dataset card selection
+    cards.forEach(card => {
+        card.addEventListener('click', () => {
+            cards.forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            selectedDataset = card.getAttribute('data-dataset');
+            
+            // Reset file upload selection
+            fileInput.value = '';
+            uploadBox.classList.remove('uploaded-active');
+            const uploadTitle = uploadBox.querySelector('h3');
+            uploadTitle.innerHTML = 'Drag & Drop or <span class="browse-link" onclick="document.getElementById(\'file-input\').click()">Browse</span>';
+            
+            btnRun.disabled = false;
+            btnRun.innerText = `Run Detection on ${card.querySelector('h3').innerText}`;
+        });
+    });
+
+    // Custom File selection
+    fileInput.addEventListener('change', () => {
+        if(fileInput.files.length > 0) {
+            cards.forEach(c => c.classList.remove('selected'));
+            selectedDataset = 'custom';
+            
+            uploadBox.classList.add('uploaded-active');
+            const uploadTitle = uploadBox.querySelector('h3');
+            uploadTitle.innerHTML = `Selected File: <span style="color:#60a5fa">${fileInput.files[0].name}</span>`;
+            
+            btnRun.disabled = false;
+            btnRun.innerText = 'Run Detection on Uploaded File';
+        }
+    });
+
+    // Drag and drop handlers
+    uploadBox.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadBox.classList.add('dragover');
+    });
+
+    uploadBox.addEventListener('dragleave', () => {
+        uploadBox.classList.remove('dragover');
+    });
+
+    uploadBox.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadBox.classList.remove('dragover');
+        if(e.dataTransfer.files.length) {
+            fileInput.files = e.dataTransfer.files;
+            fileInput.dispatchEvent(new Event('change'));
+        }
+    });
+
+    // Run action
+    btnRun.addEventListener('click', handleProcess);
+
+    function handleProcess() {
+        if(!selectedDataset) return;
+
+        document.querySelector('.dataset-selection-container').classList.add('hidden');
+        document.querySelector('.upload-alternative').classList.add('hidden');
+        document.querySelector('.workspace-header').classList.add('hidden');
+        processingState.classList.remove('hidden');
+        btnRun.disabled = true;
+
+        let formData = new FormData();
+        formData.append('dataset_type', selectedDataset);
+        formData.append('algorithm', document.getElementById('algorithm').value);
+        formData.append('threshold', thresholdInput.value);
+
+        if(selectedDataset === 'custom' && fileInput.files.length > 0) {
+            formData.append('file', fileInput.files[0]);
+        }
+
+        // ── Streaming flow ──────────────────────────────────────────────
+        // Step 1: upload file + params → receive job_id immediately
+        // Step 2: navigate to /live/<job_id> where SSE streams results
+        statusText.innerText = 'Uploading data and starting pipeline...';
+        progressBar.style.width = '15%';
+
+        fetch('/upload-stream', {
+            method: 'POST',
+            body: formData
+        })
+        .then(r => r.json())
+        .then(data => {
+            if(data.success) {
+                progressBar.style.width = '100%';
+                statusText.innerText = 'Redirecting to live dashboard...';
+                setTimeout(() => {
+                    window.location.href = '/live/' + data.job_id;
+                }, 300);
+            } else {
+                alert('Error: ' + data.error);
+                resetUI();
+            }
+        })
+        .catch(err => {
+            alert('Upload failed: ' + err);
+            resetUI();
+        });
+    }
+
+    function resetUI() {
+        document.querySelector('.dataset-selection-container').classList.remove('hidden');
+        document.querySelector('.upload-alternative').classList.remove('hidden');
+        document.querySelector('.workspace-header').classList.remove('hidden');
+        processingState.classList.add('hidden');
+        btnRun.disabled = false;
+        progressBar.style.width = '0%';
+        statusText.innerText = 'Analyzing spectral signatures and running anomaly detection model.';
+    }
+</script>
+{% endblock %}

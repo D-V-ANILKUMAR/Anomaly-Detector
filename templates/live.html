@@ -1,0 +1,931 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+/* ── Live dashboard layout ───────────────────────────────────────────── */
+.live-layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+/* ── Stage rail (left column) ─────────────────────────────────────────── */
+.stage-rail {
+    background: rgba(17,24,39,0.7);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 1rem;
+    padding: 1.2rem 1rem;
+    backdrop-filter: blur(16px);
+    position: sticky;
+    top: 80px;
+}
+
+.stage-rail h3 {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 1rem;
+}
+
+.stage-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.5rem;
+    border-radius: 0.5rem;
+    margin-bottom: 0.3rem;
+    transition: background 0.25s, color 0.25s;
+}
+
+.stage-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #1e293b;
+    border: 2px solid #334155;
+    flex-shrink: 0;
+    transition: all 0.3s;
+}
+
+.stage-item.running .stage-dot {
+    background: #f59e0b;
+    border-color: #f59e0b;
+    box-shadow: 0 0 8px #f59e0b;
+    animation: pulse-dot 1s infinite;
+}
+
+.stage-item.done .stage-dot {
+    background: #10b981;
+    border-color: #10b981;
+    box-shadow: 0 0 6px rgba(16,185,129,.5);
+}
+
+.stage-item.error .stage-dot {
+    background: #ef4444;
+    border-color: #ef4444;
+}
+
+/* Skipped — stage intentionally not run (e.g. GT overlay on custom data) */
+.stage-item.skipped .stage-dot {
+    background: #334155;
+    border-color: #475569;
+}
+
+.stage-item.skipped .stage-label {
+    color: #475569;
+    font-style: italic;
+}
+
+.na-badge {
+    display: inline-block;
+    background: rgba(71,85,105,.25);
+    color: #64748b;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: .5px;
+    padding: .1rem .35rem;
+    border-radius: .25rem;
+    border: 1px solid rgba(71,85,105,.4);
+    margin-left: .3rem;
+    vertical-align: middle;
+}
+
+.stage-label {
+    font-size: 0.8rem;
+    color: #64748b;
+    transition: color 0.25s;
+}
+
+.stage-item.running .stage-label { color: #fbbf24; font-weight: 600; }
+.stage-item.done    .stage-label { color: #34d399; }
+.stage-item.error   .stage-label { color: #f87171; }
+
+@keyframes pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%       { transform: scale(1.4); opacity: .7; }
+}
+
+/* ── Live badge ─────────────────────────────────────────────────────────── */
+.live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(239,68,68,.15);
+    color: #f87171;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 0.25rem 0.65rem;
+    border-radius: 99px;
+    border: 1px solid rgba(239,68,68,.3);
+    margin-left: 0.75rem;
+    vertical-align: middle;
+}
+
+.live-badge .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #f87171;
+    animation: pulse-dot 1s infinite;
+}
+
+.live-badge.done {
+    background: rgba(16,185,129,.15);
+    color: #34d399;
+    border-color: rgba(16,185,129,.3);
+    animation: none;
+}
+
+.live-badge.done .dot { background: #34d399; animation: none; }
+
+/* ── Progress bar ───────────────────────────────────────────────────────── */
+.global-progress-wrap {
+    margin-bottom: 1.5rem;
+}
+
+.global-progress-bar-bg {
+    height: 6px;
+    background: rgba(255,255,255,.07);
+    border-radius: 99px;
+    overflow: hidden;
+}
+
+.global-progress-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+    border-radius: 99px;
+    transition: width 0.5s ease;
+    box-shadow: 0 0 10px rgba(139,92,246,.5);
+}
+
+.progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-bottom: 0.4rem;
+}
+
+/* ── Stats grid ─────────────────────────────────────────────────────────── */
+.live-stats {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.live-stat-card {
+    background: rgba(17,24,39,.65);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 0.75rem;
+    padding: 0.85rem 0.9rem;
+    text-align: center;
+    transition: border-color 0.4s, box-shadow 0.4s;
+}
+
+.live-stat-card.populated {
+    border-color: rgba(59,130,246,.3);
+    box-shadow: 0 0 16px rgba(59,130,246,.12);
+}
+
+.live-stat-card h4 {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 0.4rem;
+}
+
+.live-stat-val {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #e2e8f0;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.5s;
+}
+
+.live-stat-val.yellow { color: #fbbf24; }
+.live-stat-val.red    { color: #f87171; }
+.live-stat-val.green  { color: #34d399; }
+
+/* ── Image grid ─────────────────────────────────────────────────────────── */
+.live-maps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.live-map-card {
+    background: rgba(17,24,39,.65);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 0.85rem;
+    padding: 1rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.4s, box-shadow 0.4s;
+}
+
+.live-map-card.ready {
+    border-color: rgba(59,130,246,.35);
+    box-shadow: 0 0 24px rgba(59,130,246,.12);
+}
+
+.live-map-card h4 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-bottom: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+}
+
+.img-placeholder {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: repeating-linear-gradient(
+        45deg,
+        rgba(30,41,59,.8),
+        rgba(30,41,59,.8) 10px,
+        rgba(15,23,42,.8) 10px,
+        rgba(15,23,42,.8) 20px
+    );
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: .5px;
+    position: relative;
+    overflow: hidden;
+}
+
+.img-placeholder::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.04) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.8s infinite;
+}
+
+@keyframes shimmer {
+    0%   { background-position: -200% 0; }
+    100% { background-position:  200% 0; }
+}
+
+.live-map-card img {
+    width: 100%;
+    border-radius: 0.5rem;
+    display: block;
+    animation: fadeIn 0.6s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(.97); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+/* ── Targets table ──────────────────────────────────────────────────────── */
+.live-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.live-table-wrap {
+    background: rgba(17,24,39,.65);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 0.85rem;
+    padding: 1rem;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.live-table-wrap h4 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 0.8rem;
+}
+
+.live-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+
+.live-table th {
+    color: #64748b;
+    font-weight: 600;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+    text-align: left;
+}
+
+.live-table td {
+    padding: 0.45rem 0.5rem;
+    color: #cbd5e1;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+}
+
+.live-table tr { animation: fadeIn 0.4s ease; }
+
+.t-badge {
+    background: rgba(59,130,246,.18);
+    color: #60a5fa;
+    font-weight: 700;
+    font-size: 0.7rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 0.3rem;
+}
+
+.conf-pill {
+    background: rgba(16,185,129,.15);
+    color: #34d399;
+    font-size: 0.72rem;
+    padding: 0.12rem 0.4rem;
+    border-radius: 0.3rem;
+    font-weight: 600;
+}
+
+.live-spectral-wrap {
+    background: rgba(17,24,39,.65);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 0.85rem;
+    padding: 1rem;
+}
+
+.live-spectral-wrap h4 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 0.8rem;
+}
+
+.live-spectral-wrap img { width: 100%; border-radius: 0.5rem; animation: fadeIn 0.6s ease; }
+
+/* ── Charts row ─────────────────────────────────────────────────────────── */
+.live-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.live-chart-card {
+    background: rgba(17,24,39,.65);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 0.85rem;
+    padding: 1rem;
+    transition: border-color 0.4s;
+}
+
+.live-chart-card.ready { border-color: rgba(139,92,246,.3); }
+.live-chart-card h4 {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 0.6rem;
+}
+
+.live-chart-card img { width: 100%; border-radius: 0.5rem; animation: fadeIn 0.6s ease; }
+
+/* ── GT Overlay ─────────────────────────────────────────────────────────── */
+.gt-section { display: none; margin-bottom: 1.5rem; }
+.gt-section.visible { display: block; }
+
+.gt-card {
+    background: rgba(17,24,39,.65);
+    border: 1px solid rgba(16,185,129,.2);
+    border-radius: 0.85rem;
+    padding: 1rem;
+}
+
+.gt-card h4 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #34d399;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 0.4rem;
+}
+
+.gt-card p { font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.8rem; }
+.gt-card img { width: 100%; border-radius: 0.5rem; animation: fadeIn 0.7s ease; }
+
+/* ── Status message ─────────────────────────────────────────────────────── */
+.status-msg {
+    font-size: 0.82rem;
+    color: #60a5fa;
+    font-weight: 600;
+    transition: all 0.3s;
+    min-height: 1.2em;
+}
+
+/* ── Download actions ───────────────────────────────────────────────────── */
+.download-actions {
+    display: none;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.download-actions.visible { display: flex; }
+
+/* ── Description card ───────────────────────────────────────────────────── */
+.live-desc-card {
+    background: rgba(17,24,39,.65);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 0.85rem;
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 1.5rem;
+    display: none;
+}
+
+.live-desc-card.visible { display: block; animation: fadeIn 0.5s ease; }
+.live-desc-card h4 { font-size: 0.75rem; font-weight: 700; color: #64748b;
+    text-transform: uppercase; letter-spacing: .5px; margin-bottom: 0.6rem; }
+.live-desc-card p  { font-size: 0.88rem; color: #cbd5e1; line-height: 1.65; }
+
+/* ── Error card ─────────────────────────────────────────────────────────── */
+.error-card {
+    display: none;
+    background: rgba(239,68,68,.1);
+    border: 1px solid rgba(239,68,68,.35);
+    border-radius: 0.85rem;
+    padding: 1.2rem 1.4rem;
+    color: #f87171;
+    margin-bottom: 1.5rem;
+}
+.error-card.visible { display: block; }
+
+@media (max-width: 900px) {
+    .live-layout        { grid-template-columns: 1fr; }
+    .live-maps-grid     { grid-template-columns: 1fr 1fr; }
+    .live-stats         { grid-template-columns: repeat(3, 1fr); }
+    .live-split         { grid-template-columns: 1fr; }
+    .live-charts-grid   { grid-template-columns: 1fr 1fr; }
+}
+</style>
+
+<div class="live-layout">
+
+    <!-- ══ Left: Stage Rail ═════════════════════════════════════════════ -->
+    <div class="stage-rail">
+        <h3>Pipeline Stages</h3>
+
+        <div class="stage-item" id="s-load">
+            <div class="stage-dot"></div>
+            <span class="stage-label">1 · Load Dataset</span>
+        </div>
+        <div class="stage-item" id="s-composite">
+            <div class="stage-dot"></div>
+            <span class="stage-label">2 · False-Colour Composite</span>
+        </div>
+        <div class="stage-item" id="s-anomaly">
+            <div class="stage-dot"></div>
+            <span class="stage-label">3 · Anomaly Detection</span>
+        </div>
+        <div class="stage-item" id="s-targets">
+            <div class="stage-dot"></div>
+            <span class="stage-label">4 · Target Localisation</span>
+        </div>
+        <div class="stage-item" id="s-spectral" style="display:none;"></div>
+        <div class="stage-item" id="s-roc" style="display:none;"></div>
+        <div class="stage-item" id="s-gt">
+            <div class="stage-dot"></div>
+            <span class="stage-label">5 · GT Class Overlay</span>
+        </div>
+        <div class="stage-item" id="s-report">
+            <div class="stage-dot"></div>
+            <span class="stage-label">6 · PDF Report</span>
+        </div>
+
+        <div style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,.06);">
+            <div class="status-msg" id="status-msg">Connecting…</div>
+        </div>
+    </div>
+
+    <!-- ══ Right: Main Results Panel ════════════════════════════════════ -->
+    <div class="live-main">
+
+        <!-- Header -->
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; margin-bottom:1.2rem;">
+            <h1 style="font-size:1.5rem; font-weight:800; margin:0;">
+                Real-Time Anomaly Detection
+            </h1>
+            <span class="live-badge" id="live-badge">
+                <span class="dot"></span> LIVE
+            </span>
+            <span style="margin-left:auto; font-size:.78rem; color:#64748b;">
+                Job: <code style="color:#60a5fa;">{{ job_id }}</code>
+            </span>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="global-progress-wrap">
+            <div class="progress-label">
+                <span id="prog-label">Initialising pipeline…</span>
+                <span id="prog-pct">0%</span>
+            </div>
+            <div class="global-progress-bar-bg">
+                <div class="global-progress-bar-fill" id="prog-fill"></div>
+            </div>
+        </div>
+
+        <!-- Error card -->
+        <div class="error-card" id="error-card">
+            <strong>Pipeline Error</strong>
+            <p id="error-msg" style="margin-top:.5rem; font-size:.85rem;"></p>
+        </div>
+
+        <!-- Stats row -->
+        <div class="live-stats">
+            <div class="live-stat-card" id="sc-targets">
+                <h4>Targets</h4>
+                <div class="live-stat-val yellow" id="sv-targets">—</div>
+            </div>
+            <div class="live-stat-card" id="sc-normal">
+                <h4>Normal Px</h4>
+                <div class="live-stat-val" id="sv-normal">—</div>
+            </div>
+            <div class="live-stat-card" id="sc-anomaly">
+                <h4>Anomaly Px</h4>
+                <div class="live-stat-val red" id="sv-anomaly">—</div>
+            </div>
+            <div class="live-stat-card" id="sc-time">
+                <h4>Time</h4>
+                <div class="live-stat-val" id="sv-time">—</div>
+            </div>
+            <div class="live-stat-card" id="sc-auc">
+                <h4>Accuracy</h4>
+                <div class="live-stat-val green" id="sv-auc">—</div>
+            </div>
+        </div>
+
+        <!-- Spatial Maps -->
+        <div style="font-size:.7rem; font-weight:700; letter-spacing:1px; color:#475569;
+                    text-transform:uppercase; margin-bottom:.6rem;">Spatial Target Maps</div>
+        <div class="live-maps-grid">
+            <div class="live-map-card" id="mc-original">
+                <h4>False-Colour Composite</h4>
+                <div class="img-placeholder" id="ph-original">AWAITING</div>
+                <img id="img-original" src="" alt="" style="display:none;">
+                <a id="dl-original" class="btn btn-small" style="display:none;margin-top:.6rem;" download>Save</a>
+            </div>
+            <div class="live-map-card" id="mc-anomaly">
+                <h4>Spectral Anomaly Heatmap</h4>
+                <div class="img-placeholder" id="ph-anomaly">AWAITING</div>
+                <img id="img-anomaly" src="" alt="" style="display:none;">
+                <a id="dl-anomaly" class="btn btn-small" style="display:none;margin-top:.6rem;" download>Save</a>
+            </div>
+            <div class="live-map-card" id="mc-target">
+                <h4>Localised Detections</h4>
+                <div class="img-placeholder" id="ph-target">AWAITING</div>
+                <img id="img-target" src="" alt="" style="display:none;">
+                <a id="dl-target" class="btn btn-small" style="display:none;margin-top:.6rem;" download>Save</a>
+            </div>
+        </div>
+
+        <!-- Target Table (full width now) -->
+        <div>
+            <div class="live-table-wrap" style="max-width:100%;">
+                <h4>Detected Target Log</h4>
+                <table class="live-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>X</th>
+                            <th>Y</th>
+                            <th>Size</th>
+                            <th>Identified Material</th>
+                            <th>Conf</th>
+                        </tr>
+                    </thead>
+                    <tbody id="targets-tbody">
+                        <tr id="no-targets-row">
+                            <td colspan="6" style="text-align:center;color:#475569;padding:1.5rem;">
+                                Waiting for detection…
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- GT Overlay section -->
+        <div class="gt-section" id="gt-section">
+            <div style="font-size:.7rem; font-weight:700; letter-spacing:1px; color:#475569;
+                        text-transform:uppercase; margin-bottom:.6rem;">
+                Ground-Truth Class Map
+                <span style="color:#34d399; margin-left:.5rem;">Real AVIRIS Data</span>
+            </div>
+            <div class="gt-card">
+                <h4>Indian Pines — 16-Class GT Overlay</h4>
+                <p>Left: discrete class label map. Right: GT blended onto false-colour composite.</p>
+                <img id="img-gt" src="" alt="">
+                <a id="dl-gt" class="btn btn-small" style="margin-top:.6rem;" download>Save GT Overlay</a>
+            </div>
+        </div>
+
+        <!-- Model Analytics section removed -->
+        <!-- hidden spectral/roc image elements kept for JS compatibility -->
+        <div style="display:none;">
+            <img id="img-spectral" src="" alt="">
+            <div id="ph-spectral"></div>
+            <img id="img-roc" src="" alt="">
+            <div id="ph-roc"></div>
+            <img id="img-acc" src="" alt="">
+            <div id="ph-acc"></div>
+            <img id="img-loss" src="" alt="">
+            <div id="ph-loss"></div>
+            <div id="cc-roc"></div>
+            <div id="cc-acc"></div>
+            <div id="cc-loss"></div>
+        </div>
+
+        <!-- Description -->
+        <div class="live-desc-card" id="desc-card">
+            <h4>Executive Detection Summary</h4>
+            <p id="desc-text"></p>
+        </div>
+
+        <!-- Download buttons -->
+        <div class="download-actions" id="dl-actions">
+            <a id="dl-pdf" class="btn btn-primary" download>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" style="margin-right:.4rem;">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                </svg>Download PDF Report
+            </a>
+            <a id="dl-csv" class="btn btn-secondary" download>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" style="margin-right:.4rem;">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                </svg>Download CSV
+            </a>
+            <a href="/results/{{ job_id }}" class="btn btn-secondary">
+                View Full Results Page →
+            </a>
+        </div>
+
+    </div><!-- /live-main -->
+</div><!-- /live-layout -->
+
+<script>
+(function () {
+    const jobId   = "{{ job_id }}";
+    const baseUrl = `/static/results/`;
+
+    /* ── Helpers ──────────────────────────────────────────────────────── */
+    function setStage(id, state) {   // state: 'running' | 'done' | 'error'
+        const el = document.getElementById('s-' + id);
+        if (!el) return;
+        el.classList.remove('running', 'done', 'error');
+        el.classList.add(state);
+    }
+
+    function setProgress(pct, label) {
+        document.getElementById('prog-fill').style.width = pct + '%';
+        document.getElementById('prog-pct').textContent  = pct + '%';
+        if (label) {
+            document.getElementById('prog-label').textContent = label;
+            document.getElementById('status-msg').textContent = label;
+        }
+    }
+
+    function showImage(imgId, phId, cardId, filename, dlId, dlHref) {
+        const img  = document.getElementById(imgId);
+        const ph   = document.getElementById(phId);
+        const card = document.getElementById(cardId);
+        img.src    = baseUrl + filename + '?t=' + Date.now();
+        img.style.display = 'block';
+        ph.style.display  = 'none';
+        if (card) card.classList.add('ready');
+        if (dlId && dlHref) {
+            const dl = document.getElementById(dlId);
+            dl.href  = dlHref;
+            dl.style.display = 'inline-flex';
+        }
+    }
+
+    function populateStat(cardId, valId, value, cls) {
+        const card = document.getElementById(cardId);
+        const val  = document.getElementById(valId);
+        val.textContent = value;
+        if (cls) { val.classList.add(cls); }
+        card.classList.add('populated');
+    }
+
+    function addTargetRow(t) {
+        const tbody = document.getElementById('targets-tbody');
+        const noRow = document.getElementById('no-targets-row');
+        if (noRow) noRow.remove();
+        const tr = document.createElement('tr');
+
+        let matHtml;
+        if (!t.identified_class || t.identified_class === 'Unknown Anomaly' || t.identified_class === 'Unknown') {
+            matHtml = `<span style="color:#94a3b8;font-style:italic;">Unknown</span>`;
+        } else if (t.identified_class === 'Unidentified Anomaly') {
+            // Amber/orange — detected statistically but no strong spectral match
+            matHtml = `<span style="color:#f59e0b;font-style:italic;">⚠ Unidentified</span> <span style="font-size:0.7rem;color:#475569;">(${t.match_confidence})</span>`;
+        } else {
+            // Blue — confirmed match against spectral database
+            matHtml = `<strong style="color:#60a5fa;">${t.identified_class}</strong> <span style="font-size:0.7rem;color:#475569;">(${t.match_confidence})</span>`;
+        }
+
+        tr.innerHTML = `
+            <td><span class="t-badge">#${t.id}</span></td>
+            <td>${t.x}</td>
+            <td>${t.y}</td>
+            <td>${t.size} px</td>
+            <td>${matHtml}</td>
+            <td><span class="conf-pill">${t.confidence}</span></td>`;
+        tbody.appendChild(tr);
+    }
+
+    /* ── SSE connection ──────────────────────────────────────────────── */
+    const evtSource = new EventSource(`/stream/${jobId}`);
+
+    evtSource.onmessage = function (e) {
+        let evt;
+        try { evt = JSON.parse(e.data); } catch { return; }
+
+        setProgress(evt.progress, evt.message);
+
+        switch (evt.stage) {
+
+            /* Stage 1 — load */
+            case 'load':
+                setStage('load', 'running');
+                break;
+
+            case 'load_done':
+                setStage('load', 'done');
+                break;
+
+            /* Stage 2 — composite */
+            case 'composite_start':
+                setStage('composite', 'running');
+                break;
+
+            case 'composite':
+                setStage('composite', 'done');
+                showImage('img-original', 'ph-original', 'mc-original',
+                          evt.image, 'dl-original', `/download/${evt.image}`);
+                break;
+
+            /* Stage 3 — detection */
+            case 'detection_start':
+                setStage('anomaly', 'running');
+                break;
+
+            case 'anomaly':
+                setStage('anomaly', 'done');
+                showImage('img-anomaly', 'ph-anomaly', 'mc-anomaly',
+                          evt.image, 'dl-anomaly', `/download/${evt.image}`);
+                break;
+
+            /* Stage 4 — targets */
+            case 'localize_start':
+                setStage('targets', 'running');
+                break;
+
+            case 'targets':
+                setStage('targets', 'done');
+                showImage('img-target', 'ph-target', 'mc-target',
+                          evt.image, 'dl-target', `/download/${evt.image}`);
+                populateStat('sc-targets', 'sv-targets', evt.targets.length, 'yellow');
+                populateStat('sc-normal',  'sv-normal',  evt.normal_pixels,  null);
+                populateStat('sc-anomaly', 'sv-anomaly', evt.anomaly_pixels, 'red');
+                evt.targets.forEach(addTargetRow);
+                break;
+
+            /* Stage 5 — spectral */
+            case 'spectral_start':
+                setStage('spectral', 'running');
+                break;
+
+            case 'spectral':
+                setStage('spectral', 'done');
+                const imgS = document.getElementById('img-spectral');
+                imgS.src = baseUrl + evt.image + '?t=' + Date.now();
+                imgS.style.display = 'block';
+                document.getElementById('ph-spectral').style.display = 'none';
+                break;
+
+            /* Stage 6 — ROC */
+            case 'roc_start':
+                setStage('roc', 'running');
+                break;
+
+            case 'roc':
+                setStage('roc', 'done');
+                showImage('img-roc',  'ph-roc',  'cc-roc',  evt.image,     null, null);
+                showImage('img-acc',  'ph-acc',  'cc-acc',  evt.acc_image,  null, null);
+                showImage('img-loss', 'ph-loss', 'cc-loss', evt.loss_image, null, null);
+                document.getElementById('cc-roc').classList.add('ready');
+                document.getElementById('cc-acc').classList.add('ready');
+                document.getElementById('cc-loss').classList.add('ready');
+                populateStat('sc-auc', 'sv-auc', evt.accuracy, 'green');
+                break;
+
+            /* Stage 7 — GT overlay */
+            case 'gt_start':
+                setStage('gt', 'running');
+                break;
+
+            case 'gt_overlay': {
+                setStage('gt', 'done');
+                const gtSection = document.getElementById('gt-section');
+                gtSection.classList.add('visible');
+                const gtImg = document.getElementById('img-gt');
+                gtImg.src   = baseUrl + evt.image + '?t=' + Date.now();
+                document.getElementById('dl-gt').href = `/download/${evt.image}`;
+                break;
+            }
+
+            case 'gt_skipped': {
+                // Mark stage 7 as skipped (N/A) — not an error, just not applicable
+                const stageEl = document.getElementById('s-gt');
+                if (stageEl) {
+                    stageEl.classList.remove('running', 'done', 'error');
+                    stageEl.classList.add('skipped');
+                    const lbl = stageEl.querySelector('.stage-label');
+                    lbl.innerHTML = '7 · GT Class Overlay <span class="na-badge">N/A</span>';
+                }
+                // Show a subtle info note inside the gt section placeholder
+                const gtSecSkip = document.getElementById('gt-section');
+                // Keep hidden — just ensure stage rail shows N/A clearly
+                break;
+            }
+
+            /* Stage 8 — report */
+            case 'report_start':
+                setStage('report', 'running');
+                break;
+
+            /* Done! */
+            case 'complete':
+                setStage('report', 'done');
+                evtSource.close();
+
+                const r = evt.results;
+                const liveBadge = document.getElementById('live-badge');
+                liveBadge.classList.add('done');
+                liveBadge.innerHTML = '<span class="dot"></span> DONE';
+
+                // Final stat: time
+                populateStat('sc-time', 'sv-time', evt.processing_time, null);
+
+                // Description
+                const dc = document.getElementById('desc-card');
+                document.getElementById('desc-text').innerHTML = r.description || '';
+                dc.classList.add('visible');
+
+                // Download buttons
+                const dla = document.getElementById('dl-actions');
+                document.getElementById('dl-pdf').href = `/download/${r.pdf}`;
+                document.getElementById('dl-csv').href = `/download/${r.csv}`;
+                dla.classList.add('visible');
+
+                setProgress(100, 'Analysis complete!');
+                break;
+
+            /* Error */
+            case 'error':
+                evtSource.close();
+                document.getElementById('error-card').classList.add('visible');
+                document.getElementById('error-msg').textContent = evt.message;
+                setProgress(0, 'Pipeline error — see details above.');
+                break;
+        }
+    };
+
+    evtSource.onerror = function () {
+        evtSource.close();
+        document.getElementById('status-msg').textContent = 'Connection closed.';
+        document.getElementById('live-badge').classList.add('done');
+    };
+})();
+</script>
+{% endblock %}
